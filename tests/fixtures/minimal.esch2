@@ -1,0 +1,11 @@
+{"type":"DOCHEAD","ticket":1,"id":"aaaaaaaaaaaaaaaa"}||{"docType":"SYMBOL","uuid":"aaaaaaaaaaaaaaaa"}|
+{"type":"DOCHEAD","ticket":2,"id":"bbbbbbbbbbbbbbbb"}||{"docType":"DEVICE","uuid":"bbbbbbbbbbbbbbbb"}|
+{"type":"DOCHEAD","ticket":3,"id":"cccccccccccccccc"}||{"docType":"SCH_PAGE","uuid":"cccccccccccccccc"}|
+{"type":"COMPONENT","ticket":4,"id":"1111111111111111"}||{"partId":"0603WAF1001T5E.1","x":400,"y":610,"rotation":270,"isMirror":false,"attrs":{},"zIndex":4}|
+{"type":"ATTR","ticket":5,"id":"2222222222222222"}||{"parentId":"1111111111111111","key":"Designator","value":"R1"}|
+{"type":"ATTR","ticket":6,"id":"3333333333333333"}||{"parentId":"1111111111111111","key":"Value","value":"1kΩ"}|
+{"type":"ATTR","ticket":7,"id":"4444444444444444"}||{"parentId":"1111111111111111","key":"Manufacturer Part","value":"0603WAF1001T5E"}|
+{"type":"ATTR","ticket":8,"id":"5555555555555555"}||{"parentId":"1111111111111111","key":"Supplier Part","value":"C21190"}|
+{"type":"COMPONENT","ticket":9,"id":"6666666666666666"}||{"partId":"CC0603KRX7R9BB104.1","x":650,"y":510,"rotation":270,"isMirror":false,"attrs":{},"zIndex":4}|
+{"type":"ATTR","ticket":10,"id":"7777777777777777"}||{"parentId":"6666666666666666","key":"Designator","value":"C1"}|
+{"type":"ATTR","ticket":11,"id":"8888888888888888"}||{"parentId":"6666666666666666","key":"Value","value":"100nF"}|
