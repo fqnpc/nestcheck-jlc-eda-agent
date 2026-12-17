@@ -38,8 +38,11 @@
 ## 开发路线
 
 - [x] 报名立项提交（2026-12-17，审核中）
-- [ ] 测试嘉立创 EDA CLI，确认 `.eprj3` 工程数据读取方式
-- [ ] 审查规则引擎核心（引脚/位号/BOM/电源/I2C/电平）
+- [x] 调研嘉立创 EDA CLI 与 `.eprj3` 读取方式（双通道，见 `docs/research-cli-eprj3.md`）
+- [ ] 嘉立创 EDA 专业版实机验证 CLI 通道（`lceda-pro` 版本/连接状态）
+- [x] 离线只读解析器骨架（`.esch2` 逐行 JSON → 器件清单）
+- [x] 审查规则引擎第一批：位号缺失/占位/重复、BOM 缺厂家型号/立创编号、无源器件缺标称值（NC001–NC006）
+- [ ] 审查规则第二批（引脚/网络级：未连接引脚、I2C 地址冲突、电平混接、去耦/续流）
 - [ ] Agent Skill 封装与模型接入（Google / DeepSeek / 通义千问）
 - [ ] 哈士奇狗窝监测板真实工程验收
 - [ ] ≥3 个可运行测试案例与模型验证记录
@@ -47,7 +50,18 @@
 
 ## 安装与运行
 
-开发中，待首个可运行版本发布后补齐安装步骤、运行命令与预期结果。
+当前为离线通道（通道 B）可运行版本：纯 Python 3.10+ 标准库，无第三方依赖，只读解析 `.esch2`，不写工程文件。
+
+```bash
+# 审查一个原理图文件，输出 Markdown 报告（--format json 可输出 JSON）
+PYTHONPATH=src python3 -m nestcheck.review tests/fixtures/minimal.esch2
+
+# 预期结果：器件数 2；报出 C1 缺厂家型号（NC003, warning）与缺立创编号（NC004, info），R1 无问题
+# 退出码：默认存在 error 级问题时为 1（可用 --fail-on warning/never 调整），可直接接 CI
+
+# 运行测试（需 pytest；无 pytest 时也可逐个调用 tests/ 中的 test_* 函数）
+python3 -m pytest tests -q
+```
 
 ## 许可证
 
