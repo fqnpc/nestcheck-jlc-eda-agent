@@ -72,8 +72,8 @@ NestCheck 的差异化不在“又一个通用自动化层”，而在：**家�
 
 ## 下一步验证清单
 
-- [ ] 确认开发机是否已装嘉立创 EDA 专业版客户端及版本（`lceda-pro doctor`）
-- [ ] 用官方示例工程跑通 `open → invoke 抽取器件/引脚/网络 → DRC → 网表/BOM` 全链路
+- [x] 确认开发机客户端及版本（4.1.128，半离线，doctor 已连接，2026-12-17）
+- [x] 跑通 `建工程 → 放器件 → 标签连通 → 抽取 → DRC → 网表/BOM` 全链路（探针 v8，2026-12-18，见下）
 - [ ] 下载公开 `.eprj3` 样例工程，验证离线解析器能提取 COMPONENT/ATTR 清单
 - [ ] 评估 Source 类 API 的数据抽取完整度，定版数据模型（器件/引脚/网络/属性）
 
@@ -83,3 +83,15 @@ NestCheck 的差异化不在“又一个通用自动化层”，而在：**家�
 - For AI 命令行客户端文档：https://prodocs.lceda.cn/public/docs/cli-for-ai.html
 - 官方 CLI Skill：https://github.com/easyeda/easyeda-cli-skill
 - `.eprj3` 格式介绍（easyeda-viewer 样例）：https://github.com/easyeda/easyeda-viewer/blob/HEAD/samples/H610-eprj3/eprj3-intro.md
+
+
+## 实测验证记录（2026-12-18，客户端 4.1.128，半离线）
+
+探针脚本在 `tools/probe/`，最终版 `probe8.js` 全链路通过：网表 VCC/MID/GND 三个网络与设计意图完全一致，BOM 含立创编号，DRC 仅 1 条 C1 属性匹配警告。实测确认的规则（与文档/直觉不符之处）：
+
+- `createProject` 只建空工程（`data: []`），必须显式 `createSchematic` + `createPcb` + `createBoard` 并 `waitForReady`；原理图自带 P1 图页，不要再 `createSchematicPage`（会多出空 P2）。工程树里会出现两块 Board，按 `schematic.uuid` 定位自己建的那块。
+- `openProject(uuid)` 首次常返回 `false`，间隔 2 秒重试第二次成功；`getAllProjectsUuid` 在半离线本地工程下返回空数组，不能靠它找工程。
+- `getCurrentProjectInfo` 取“当前打开且有焦点的图页所属工程”，没打开图页时返回 `undefined`；`open --path` 开的会话不把工程加载进 API 上下文（`readyState: notLoaded`）。正确姿势：裸 `open` 开会话 → invoke 里 `createProject/openProject`，或对已建工程 `openProject(uuid)`。
+- Source 导线不吸附不合并：引脚对引脚直连可通，T 型接点不通（端点落在另一导线端点/中段均不连通，DRC 报 SHOWDANDLING）。Agent 生成原理图应使用“引脚短出线 + 网络标签”（`sch_SourcePrimitiveAttribute.addNetLabel`），且标签端点不能重合（重合会被去重，丢一个引脚）。
+- 引脚坐标用 `sch_SourcePin.getGeometry` 实测值（旋转 90° 时 pin2 在上、pin1 在下），不要按编号猜方向。
+- 写入后用 `sch_SourceDocument.waitForPersistReady` 等落盘，打开图页并 `sch_Document.waitForAllDocsConsistent` 后再抽取/DRC/导出。
