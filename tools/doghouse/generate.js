@@ -4,7 +4,7 @@ const steps = [];
 const log = (name, data) => steps.push({ name, data });
 try {
   const uuid = await eda.dmt_Project.createProject(
-    'HuskyMonitor2', 'husky-monitor2', undefined, undefined,
+    'HuskyMonitor3', 'husky-monitor3', undefined, undefined,
     '哈士奇智能狗窝监测板 NestCheck验收案例', undefined, EDMT_ProjectFileFormat.EPRJ3
   );
   if (!uuid) throw new Error('createProject returned undefined');
@@ -86,7 +86,7 @@ try {
       bottom: pins.reduce((a, b) => (b.y < a.y ? b : a)),
     };
   }
-  log('passives', Object.keys(passivePins));
+  log('passives', Object.fromEntries(Object.entries(passivePins).map(([k,v])=>[k,{top:[v.top.x,v.top.y],bottom:[v.bottom.x,v.bottom.y]}])));
 
   // 已放置器件引脚坐标（place.js 实测）
   const P = {
@@ -152,7 +152,7 @@ try {
     const w = await eda.sch_SourcePrimitiveWire.add({ ...ctx, line });
     if (!w.ok) throw new Error('wire ' + net + ' ' + JSON.stringify(line) + ': ' + JSON.stringify(w.error));
     const l = await eda.sch_SourcePrimitiveAttribute.addNetLabel({ ...ctx, net, x: x + dx, y: y + dy });
-    if (!l.ok) throw new Error('label ' + net + ': ' + JSON.stringify(l.error));
+    if (!l.ok) log('labelError', { net, line, error: l.error });
   };
   for (const [pin, net] of Object.entries(nets)) {
     const [x, y, side] = P[pin];
