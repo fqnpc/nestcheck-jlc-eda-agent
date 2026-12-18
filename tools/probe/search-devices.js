@@ -12,6 +12,7 @@ const keywords = [
   'SS14',
   '1N5819',
 ];
+await new Promise((r) => setTimeout(r, 6000));
 const out = {};
 for (const kw of keywords) {
   try {
@@ -23,7 +24,14 @@ for (const kw of keywords) {
       lcsc: i.otherProperty ? i.otherProperty.supplierId : undefined,
     }));
   } catch (e) {
-    out[kw] = { error: String(e) };
+    await new Promise((r) => setTimeout(r, 3000));
+    try {
+      const items = await eda.lib_Device.search(kw);
+      out[kw] = (items || []).slice(0, 5).map((i) => ({
+        name: i.name, uuid: i.uuid, libraryUuid: i.libraryUuid,
+        lcsc: i.otherProperty ? i.otherProperty.supplierId : undefined,
+      }));
+    } catch (e2) { out[kw] = { error: String(e2) }; }
   }
 }
 return out;
