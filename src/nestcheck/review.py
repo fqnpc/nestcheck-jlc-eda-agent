@@ -184,7 +184,7 @@ def _pin_ref(pin: str) -> tuple[str, str]:
 def review_nets(components: list[dict], nets: dict[str, list[str]]) -> list[Finding]:
     """网络级审查：浮空、I2C 上拉、去耦、续流、电平混接。
 
-    components: [{designator, manufacturer_part, value}]（BOM 展开后）
+    components: [{designator, manufacturerPart, value}]（BOM 展开后）
     nets: {网络名: ["U1-2", ...]}（CLI 网表抽取）
     """
     findings: list[Finding] = []
@@ -255,7 +255,7 @@ def review_nets(components: list[dict], nets: dict[str, list[str]]) -> list[Find
             continue
         for pin in pins:
             designator, _ = _pin_ref(pin)
-            part = (by_designator.get(designator) or {}).get("manufacturer_part") or ""
+            part = (by_designator.get(designator) or {}).get("manufacturerPart") or ""
             if any(k in part.upper() for k in _3V3_ONLY_PARTS):
                 findings.append(Finding(
                     rule="NC011", severity="error", designator=designator,

@@ -1,12 +1,12 @@
 from nestcheck.review import review_nets
 
 COMPONENTS = [
-    {"designator": "U1", "manufacturer_part": "ESP32-S3-WROOM-1"},
-    {"designator": "U2", "manufacturer_part": "SHT40-AD1P-R2"},
-    {"designator": "R1", "manufacturer_part": "0603WAF1002T5E"},
-    {"designator": "C1", "manufacturer_part": "CC0603KRX7R9BB104"},
-    {"designator": "D1", "manufacturer_part": "SS14"},
-    {"designator": "Q1", "manufacturer_part": "AO3400"},
+    {"designator": "U1", "manufacturerPart": "ESP32-S3-WROOM-1"},
+    {"designator": "U2", "manufacturerPart": "SHT40-AD1P-R2"},
+    {"designator": "R1", "manufacturerPart": "0603WAF1002T5E"},
+    {"designator": "C1", "manufacturerPart": "CC0603KRX7R9BB104"},
+    {"designator": "D1", "manufacturerPart": "SS14"},
+    {"designator": "Q1", "manufacturerPart": "AO3400"},
 ]
 
 
