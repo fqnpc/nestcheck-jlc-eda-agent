@@ -3,11 +3,16 @@
 const steps = [];
 const log = (name, data) => steps.push({ name, data });
 try {
-  const uuid = await eda.dmt_Project.createProject(
-    'HuskyMonitor3', 'husky-monitor3', undefined, undefined,
-    '哈士奇智能狗窝监测板 NestCheck验收案例', undefined, EDMT_ProjectFileFormat.EPRJ3
-  );
-  if (!uuid) throw new Error('createProject returned undefined');
+  let uuid;
+  for (const suffix of ['4', '5', '6', '7']) {
+    uuid = await eda.dmt_Project.createProject(
+      'HuskyMonitor' + suffix, 'husky-monitor' + suffix, undefined, undefined,
+      '哈士奇智能狗窝监测板 NestCheck验收案例', undefined, EDMT_ProjectFileFormat.EPRJ3
+    );
+    if (uuid) { log('projectName', 'HuskyMonitor' + suffix); break; }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  if (!uuid) throw new Error('createProject returned undefined after retries');
   log('createProject', { uuid });
   let opened = false;
   for (let i = 1; i <= 5 && !opened; i++) {
@@ -29,7 +34,8 @@ try {
     schematicName: board.schematic.name,
     pageName: board.schematic.page[0].name,
   };
-  log('ctx', { ...ctx, pageUuid: board.schematic.page[0].uuid });
+  const pageUuid = board.schematic.page[0].uuid;
+  log('ctx', { ...ctx, pageUuid });
 
   const LIB = '0819f05c4eef4c71ace90d822a990e87';
   const parts = [
@@ -144,25 +150,52 @@ try {
   };
 
   let idx = 0;
-  const stub = async (x, y, side, net) => {
+  const plan = [];
+  const queueStub = (x, y, side, net, pinName) => {
     const len = 15 + (idx++ % 3) * 5;
     const dx = side === 'left' ? -len : side === 'right' ? len : 0;
     const dy = side === 'top' ? len : side === 'bottom' ? -len : 0;
-    const line = [x, y, x + dx, y + dy];
-    const w = await eda.sch_SourcePrimitiveWire.add({ ...ctx, line });
-    if (!w.ok) throw new Error('wire ' + net + ' ' + JSON.stringify(line) + ': ' + JSON.stringify(w.error));
-    const l = await eda.sch_SourcePrimitiveAttribute.addNetLabel({ ...ctx, net, x: x + dx, y: y + dy });
-    if (!l.ok) log('labelError', { net, line, error: l.error });
+    plan.push({ pinName, net, line: [x, y, x + dx, y + dy], lx: x + dx, ly: y + dy });
   };
   for (const [pin, net] of Object.entries(nets)) {
     const [x, y, side] = P[pin];
-    await stub(x, y, side, net);
+    queueStub(x, y, side, net, pin);
   }
   for (const [ref, [topNet, bottomNet]] of Object.entries(passiveNets)) {
-    await stub(passivePins[ref].top.x, passivePins[ref].top.y, 'top', topNet);
-    await stub(passivePins[ref].bottom.x, passivePins[ref].bottom.y, 'bottom', bottomNet);
+    queueStub(passivePins[ref].top.x, passivePins[ref].top.y, 'top', topNet, ref + '.top');
+    queueStub(passivePins[ref].bottom.x, passivePins[ref].bottom.y, 'bottom', bottomNet, ref + '.bottom');
   }
-  log('stubs', idx);
+  // 预检：标签端点不能落在异网导线段上
+  const onSeg = (px, py, [x1, y1, x2, y2]) =>
+    px >= Math.min(x1, x2) && px <= Math.max(x1, x2) &&
+    py >= Math.min(y1, y2) && py <= Math.max(y1, y2) &&
+    (x1 === x2 ? px === x1 : py === y1);
+  const collisions = [];
+  for (const a of plan) {
+    for (const b of plan) {
+      if (a !== b && a.net !== b.net && onSeg(a.lx, a.ly, b.line)) {
+        collisions.push({ pin: a.pinName, net: a.net, at: [a.lx, a.ly], hits: b.pinName, hitNet: b.net });
+      }
+    }
+  }
+  log('preflight', { stubs: plan.length, collisions });
+  if (collisions.length) throw new Error('preflight collisions: ' + JSON.stringify(collisions));
+  // 第一批：全部导线
+  for (const item of plan) {
+    const w = await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: item.line });
+    if (!w.ok) throw new Error('wire ' + item.pinName + ' ' + item.net + ': ' + JSON.stringify(w.error));
+  }
+  await new Promise((r) => setTimeout(r, 3000));
+  // 第二批：全部标签，失败只记录
+  let labelOk = 0;
+  const labelErrors = [];
+  for (const item of plan) {
+    const l = await eda.sch_SourcePrimitiveAttribute.addNetLabel({ ...ctx, net: item.net, x: item.lx, y: item.ly });
+    if (l.ok) labelOk++;
+    else labelErrors.push({ pin: item.pinName, net: item.net, at: [item.lx, item.ly], error: l.error });
+  }
+  log('labels', { labelOk, total: plan.length, labelErrors });
+  log('stubs', plan.length);
   log('persist', await eda.sch_SourceDocument.waitForPersistReady({ projectId: ctx.projectId, timeoutMs: 60000 }));
 
   const tabId = await eda.dmt_EditorControl.openDocument(pageUuid);
