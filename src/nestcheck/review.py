@@ -170,6 +170,101 @@ def render_markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- 网络级规则（NC007-NC011）：需要 CLI 抽取的网络表 ---
+# 3.3V 供电、引脚不耐 5V 的常见家庭智能硬件器件（型号子串匹配）
+_3V3_ONLY_PARTS = ("ESP32", "SHT40", "SGP40", "INMP441", "BME280", "SHT30")
+_POWER_NETS = ("3V3", "5V", "VCC", "VBUS", "12V", "FAN_12V")
+
+
+def _pin_ref(pin: str) -> tuple[str, str]:
+    designator, _, number = pin.partition("-")
+    return designator, number
+
+
+def review_nets(components: list[dict], nets: dict[str, list[str]]) -> list[Finding]:
+    """网络级审查：浮空、I2C 上拉、去耦、续流、电平混接。
+
+    components: [{designator, manufacturer_part, value}]（BOM 展开后）
+    nets: {网络名: ["U1-2", ...]}（CLI 网表抽取）
+    """
+    findings: list[Finding] = []
+    by_designator = {c.get("designator"): c for c in components}
+    pin_nets: dict[str, list[str]] = {}
+    for net, pins in nets.items():
+        for pin in pins:
+            pin_nets.setdefault(_pin_ref(pin)[0], []).append(net)
+
+    # NC007 单点网络：只连一个引脚，疑似浮空/漏连
+    for net, pins in sorted(nets.items()):
+        if len(pins) == 1:
+            designator, number = _pin_ref(pins[0])
+            findings.append(Finding(
+                rule="NC007", severity="warning", designator=designator,
+                message=f"网络 {net} 只连接 {pins[0]} 一个引脚，疑似浮空或漏连",
+                suggestion="确认该引脚是否应接连接器/测试点；确为预留时加 NC 标记或测试点消除警告。",
+            ))
+
+    # NC008 I2C 总线缺上拉：SDA/SCL 网络上应有电阻另一端接电源
+    for net, pins in sorted(nets.items()):
+        if "SDA" not in net.upper() and "SCL" not in net.upper():
+            continue
+        has_pullup = False
+        for pin in pins:
+            designator, _ = _pin_ref(pin)
+            if _designator_prefix(designator or "") == "R":
+                others = [n for n in pin_nets.get(designator, []) if n != net]
+                if any(n.upper() in _POWER_NETS for n in others):
+                    has_pullup = True
+        if not has_pullup:
+            findings.append(Finding(
+                rule="NC008", severity="error", designator=None,
+                message=f"I2C 网络 {net} 未发现上拉电阻到电源",
+                suggestion="在 SDA/SCL 各加 4.7k-10k 上拉到 3V3（模块已带上拉时在报告中注明豁免）。",
+            ))
+
+    # NC009 电源网络缺去耦：每个电源网络至少一颗电容到 GND
+    for net in sorted(nets):
+        if net.upper() not in ("3V3", "5V"):
+            continue
+        caps = [p for p in nets[net] if _designator_prefix(_pin_ref(p)[0] or "") == "C"]
+        grounded = [c for c in caps if "GND" in pin_nets.get(_pin_ref(c)[0], [])]
+        if not grounded:
+            findings.append(Finding(
+                rule="NC009", severity="warning", designator=None,
+                message=f"电源网络 {net} 未发现对地去耦电容",
+                suggestion="在电源入口和每个 IC 电源脚附近加 100nF 去耦，入口再加 10uF。",
+            ))
+
+    # NC010 感性负载缺续流：风扇/电机网络应有二极管
+    for net, pins in sorted(nets.items()):
+        if not any(k in net.upper() for k in ("FAN", "MOTOR", "RELAY", "COIL")):
+            continue
+        if net.upper().endswith(("_PWM", "_GATE", "_CTRL")):
+            continue
+        has_diode = any(_designator_prefix(_pin_ref(p)[0] or "") == "D" for p in pins)
+        if not has_diode and len(pins) > 1:
+            findings.append(Finding(
+                rule="NC010", severity="warning", designator=None,
+                message=f"感性负载网络 {net} 未发现续流二极管",
+                suggestion="在风扇/继电器线圈两端反并续流二极管（如 SS14），阴极接电源侧。",
+            ))
+
+    # NC011 电平混接：5V 网络直连 3.3V 器件引脚
+    for net, pins in sorted(nets.items()):
+        if net.upper() not in ("5V", "VBUS"):
+            continue
+        for pin in pins:
+            designator, _ = _pin_ref(pin)
+            part = (by_designator.get(designator) or {}).get("manufacturer_part") or ""
+            if any(k in part.upper() for k in _3V3_ONLY_PARTS):
+                findings.append(Finding(
+                    rule="NC011", severity="error", designator=designator,
+                    message=f"5V 网络 {net} 直连 3.3V 器件 {designator}（{part}）引脚 {pin}",
+                    suggestion="改接 3V3 供电，或串电阻/电平转换后再接，确认数据手册绝对最大额定值。",
+                ))
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="nestcheck.review",
