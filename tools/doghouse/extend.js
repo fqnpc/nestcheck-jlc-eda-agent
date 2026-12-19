@@ -33,16 +33,29 @@ try {
     const dy = side === 'top' ? len : side === 'bottom' ? -len : 0;
     plan.push({ pinName, net, line: [x, y, x + dx, y + dy], lx: x + dx, ly: y + dy });
   };
+  const tab0 = await eda.dmt_EditorControl.openDocument(pageUuid);
+  await eda.dmt_EditorControl.waitForDocumentReady(tab0);
+  await eda.sch_Document.waitForAllDocsConsistent();
+  const existing = {};
+  for (const c of await eda.sch_PrimitiveComponent.getAll()) {
+    const d = c.getState_Designator();
+    if (d) existing[d] = c.getState_PrimitiveId ? c.getState_PrimitiveId() : undefined;
+  }
+  log('existing', Object.keys(existing));
   for (const [ref, name, x, y, nets] of parts) {
-    const r = await eda.sch_SourcePrimitiveComponent.add({
-      ...ctx, libraryUuid: LIB, name, x, y, designator: ref, rotation: 0, mirror: false,
-    });
-    if (!r.ok) throw new Error(ref + ' ' + name + ' add: ' + JSON.stringify(r.error));
-    const geo = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: r.value.primitiveId });
+    let primId = existing[ref];
+    if (!primId) {
+      const r = await eda.sch_SourcePrimitiveComponent.add({
+        ...ctx, libraryUuid: LIB, name, x, y, designator: ref, rotation: 0, mirror: false,
+      });
+      if (!r.ok) throw new Error(ref + ' ' + name + ' add: ' + JSON.stringify(r.error));
+      primId = r.value.primitiveId;
+    }
+    const geo = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: primId });
     if (!geo.ok) throw new Error(ref + ' pins: ' + JSON.stringify(geo.error));
-    const pins = geo.value.pins.slice().sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
-    log('placed_' + ref, pins.map((p) => ({ n: p.number, name: p.name, x: p.x, y: p.y, side: p.side })));
-    pins.forEach((p, i) => { if (nets[i]) queueStub(p.x, p.y, p.side, nets[i], ref + '-' + p.number); });
+    const pins = geo.value.slice().sort((a, b) => String(a.pinNumber).localeCompare(String(b.pinNumber), undefined, { numeric: true }));
+    log('placed_' + ref, pins.map((p) => ({ n: p.pinNumber, name: p.pinName, x: p.x, y: p.y, side: p.side })));
+    pins.forEach((p, i) => { if (nets[i]) queueStub(p.x, p.y, p.side, nets[i], ref + '-' + p.pinNumber); });
   }
   // 10uF 大电容：C5 在 5V，C6 在 3V3
   for (const [ref, x, y, topNet] of [['C5', 200, 150, '5V'], ['C6', 380, 150, '3V3']]) {
@@ -51,7 +64,7 @@ try {
     });
     if (!r.ok) throw new Error(ref + ' add: ' + JSON.stringify(r.error));
     const geo = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: r.value.primitiveId });
-    const pins = geo.value.pins;
+    const pins = geo.value;
     const top = pins.reduce((a, b) => (b.y > a.y ? b : a));
     const bottom = pins.reduce((a, b) => (b.y < a.y ? b : a));
     log('placed_' + ref, { top: [top.x, top.y], bottom: [bottom.x, bottom.y] });
