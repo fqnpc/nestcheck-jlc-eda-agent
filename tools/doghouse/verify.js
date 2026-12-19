@@ -28,6 +28,11 @@ log('drc', {
 });
 const netFile = await eda.sch_ManufactureData.getNetlistFile('HuskyMonitor_NET', 'Protel2');
 const text = await netFile.text();
-const netSection = text.slice(text.lastIndexOf('\n('));
-log('netlist', { size: text.length, nets: netSection.slice(0, 6000) });
+const nets = {};
+for (const m of text.matchAll(/\(\r?\n([\s\S]*?)\)/g)) {
+  const lines = m[1].split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) continue;
+  nets[lines[0]] = lines.slice(1).map((l) => l.split(' ')[0]);
+}
+log('netlist', { size: text.length, netCount: Object.keys(nets).length, nets });
 return { ok: true, steps };
