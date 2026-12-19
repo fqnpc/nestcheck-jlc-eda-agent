@@ -4,7 +4,7 @@ const steps = [];
 const log = (name, data) => steps.push({ name, data });
 try {
   let uuid;
-  for (const suffix of ['4', '5', '6', '7']) {
+  for (const suffix of ['8', '9', '10', '11']) {
     uuid = await eda.dmt_Project.createProject(
       'HuskyMonitor' + suffix, 'husky-monitor' + suffix, undefined, undefined,
       '哈士奇智能狗窝监测板 NestCheck验收案例', undefined, EDMT_ProjectFileFormat.EPRJ3
@@ -69,11 +69,11 @@ try {
   // 无源器件：10k 上拉/下拉、100R 栅极电阻、100nF 去耦（竖放，top/bottom 引脚）
   const passives = [
     ['R1', '0603WAF1002T5E', 460, 650], // I2C SDA 上拉
-    ['R2', '0603WAF1002T5E', 460, 600], // I2C SCL 上拉
+    ['R2', '0603WAF1002T5E', 520, 600], // I2C SCL 上拉
     ['R3', '0603WAF1002T5E', 150, 560], // EN 上拉
     ['R4', '0603WAF1000T5E', 800, 300], // 风扇栅极电阻 100R
-    ['R5', '0603WAF1002T5E', 800, 250], // 栅极下拉
-    ['C1', 'CC0603KRX7R9BB104', 150, 640], // ESP32 去耦
+    ['R5', '0603WAF1002T5E', 850, 250], // 栅极下拉
+    ['C1', 'CC0603KRX7R9BB104', 100, 640], // ESP32 去耦
     ['C2', 'CC0603KRX7R9BB104', 150, 260], // LDO 输入去耦
     ['C3', 'CC0603KRX7R9BB104', 450, 260], // LDO 输出去耦
     ['C4', 'CC0603KRX7R9BB104', 460, 500], // 传感器去耦
@@ -175,6 +175,21 @@ try {
     for (const b of plan) {
       if (a !== b && a.net !== b.net && onSeg(a.lx, a.ly, b.line)) {
         collisions.push({ pin: a.pinName, net: a.net, at: [a.lx, a.ly], hits: b.pinName, hitNet: b.net });
+      }
+    }
+  }
+  const segHit = (a, b) => {
+    const [ax1, ay1, ax2, ay2] = a; const [bx1, by1, bx2, by2] = b;
+    if (ax1 === ax2 && bx1 === bx2) return ax1 === bx1 && Math.max(Math.min(ay1, ay2), Math.min(by1, by2)) <= Math.min(Math.max(ay1, ay2), Math.max(by1, by2));
+    if (ay1 === ay2 && by1 === by2) return ay1 === by1 && Math.max(Math.min(ax1, ax2), Math.min(bx1, bx2)) <= Math.min(Math.max(ax1, ax2), Math.max(bx1, bx2));
+    const v = ax1 === ax2 ? a : b; const h = ax1 === ax2 ? b : a;
+    return v[0] >= Math.min(h[0], h[2]) && v[0] <= Math.max(h[0], h[2]) &&
+           h[1] >= Math.min(v[1], v[3]) && h[1] <= Math.max(v[1], v[3]);
+  };
+  for (let i = 0; i < plan.length; i++) {
+    for (let j = i + 1; j < plan.length; j++) {
+      if (plan[i].net !== plan[j].net && segHit(plan[i].line, plan[j].line)) {
+        collisions.push({ pin: plan[i].pinName, net: plan[i].net, hits: plan[j].pinName, hitNet: plan[j].net, kind: 'segment' });
       }
     }
   }
