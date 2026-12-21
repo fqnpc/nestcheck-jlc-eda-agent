@@ -47,7 +47,7 @@
 - [ ] Agent Skill 封装与模型接入（Google / DeepSeek / 通义千问）
 - [ ] 哈士奇狗窝监测板真实工程验收
 - [x] ≥3 个可运行测试案例（离线解析、属性规则、网络规则、真实工程埋错验证，见 tests/ 与 docs/fault-injection.md）
-- [ ] 模型验证记录（Google/DeepSeek/通义千问）
+- [x] 模型验证记录（Google Gemini 四样本盲测 4/4 命中，docs/model-validation.md）
 - [ ] 演示视频与 README 定稿，2027-02-12 前提交作品
 
 ## 安装与运行
