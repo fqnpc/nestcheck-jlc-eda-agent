@@ -43,9 +43,10 @@
 - [x] 狗窝监测板原理图生成、连接器与电源补全、验证（HuskyMonitor8，DRC 零违规）
 - [x] 离线只读解析器骨架（`.esch2` 逐行 JSON → 器件清单）
 - [x] 审查规则引擎第一批：位号缺失/占位/重复、BOM 缺厂家型号/立创编号、无源器件缺标称值（NC001–NC006）
-- [ ] 审查规则第二批（引脚/网络级：未连接引脚、I2C 地址冲突、电平混接、去耦/续流）
-- [ ] Agent Skill 封装与模型接入（Google / DeepSeek / 通义千问）
-- [ ] 哈士奇狗窝监测板真实工程验收
+- [x] 审查规则第二批（网络级 NC007–NC011：单点/浮空网络、I2C 缺上拉、电源缺去耦、感性负载缺续流、5V 直连 3.3V 器件；I2C 地址冲突尚未实现）
+- [x] 模型接入验证（Google Gemini 四样本盲测 4/4，见 docs/model-validation.md；DeepSeek / 通义千问为可选加分项）
+- [ ] Agent Skill / Workflow 封装定稿
+- [x] 哈士奇狗窝监测板真实工程验收（真实工程审查 0 问题 + 六类埋错全部抓出，见 docs/review-huskymonitor8.md、docs/fault-injection.md）
 - [x] ≥3 个可运行测试案例（离线解析、属性规则、网络规则、真实工程埋错验证，见 tests/ 与 docs/fault-injection.md）
 - [x] 模型验证记录（Google Gemini 四样本盲测 4/4 命中，docs/model-validation.md）
 - [ ] 演示视频与 README 定稿，2027-02-12 前提交作品
@@ -67,4 +68,4 @@ python3 -m pytest tests -q
 
 ## 许可证
 
-待定稿前确认。
+本项目采用 [Apache License 2.0](LICENSE) 开源。
