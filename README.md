@@ -25,7 +25,7 @@
 
 ## EDA 接入方案
 
-以 Agent Skill / Workflow 形式封装，调用嘉立创 EDA CLI 与 `.eprj3` 工程文件读取工程数据，审查结果回溯到具体器件、引脚与网络。确定性规则负责“查得准”，大模型负责需求理解、问题解释与报告生成。
+以 Agent Skill / Workflow 形式封装（见 `skills/nestcheck_review/SKILL.md`），调用嘉立创 EDA CLI 与 `.eprj3` 工程文件读取工程数据，审查结果回溯到具体器件、引脚与网络。确定性规则负责“查得准”，大模型负责需求理解、问题解释与报告生成。
 
 ## 预期交付
 
@@ -45,7 +45,7 @@
 - [x] 审查规则引擎第一批：位号缺失/占位/重复、BOM 缺厂家型号/立创编号、无源器件缺标称值（NC001–NC006）
 - [x] 审查规则第二批（网络级 NC007–NC011：单点/浮空网络、I2C 缺上拉、电源缺去耦、感性负载缺续流、5V 直连 3.3V 器件；I2C 地址冲突尚未实现）
 - [x] 模型接入验证（Google Gemini 四样本盲测 4/4，见 docs/model-validation.md；DeepSeek / 通义千问为可选加分项）
-- [ ] Agent Skill / Workflow 封装定稿
+- [x] Agent Skill 封装（`skills/nestcheck_review/`，skill.yaml + SKILL.md；命令行入口跑属性级 NC001–NC006，网络级 NC007–NC011 为库函数 review_nets 未接 CLI）
 - [x] 哈士奇狗窝监测板真实工程验收（真实工程审查 0 问题 + 六类埋错全部抓出，见 docs/review-huskymonitor8.md、docs/fault-injection.md）
 - [x] ≥3 个可运行测试案例（离线解析、属性规则、网络规则、真实工程埋错验证，见 tests/ 与 docs/fault-injection.md）
 - [x] 模型验证记录（Google Gemini 四样本盲测 4/4 命中，docs/model-validation.md）
