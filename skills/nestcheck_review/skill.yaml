@@ -1,5 +1,5 @@
 name: "nestcheck_review"
 title: "NestCheck 嘉立创 EDA 设计审查"
-description: "对嘉立创 EDA 原理图做确定性设计审查：只读解析 .esch2 工程文件，检查位号缺失/占位/重复、BOM 缺厂家型号/立创编号、无源器件缺标称值（NC001–NC006），输出带规则编号、级别和修复建议的 Markdown/JSON 报告。Use when the user asks to review a JLC EDA schematic, check a BOM, or run NestCheck on an .esch2 file. 网络级规则 NC007–NC011 目前是库函数 review_nets，未接入命令行入口，I2C 地址冲突尚未实现，不要声称已覆盖。"
+description: "对嘉立创 EDA 原理图做确定性设计审查：只读解析 .esch2 工程文件，检查位号缺失/占位/重复、BOM 缺厂家型号/立创编号、无源器件缺标称值（NC001–NC006），输出带规则编号、级别和修复建议的 Markdown/JSON 报告。Use when the user asks to review a JLC EDA schematic, check a BOM, or run NestCheck on an .esch2 file. 命令行默认跑属性级 NC001–NC006，加 --nets 网表 JSON 后同时跑网络级 NC007–NC011（单点/浮空、I2C 缺上拉、缺去耦、缺续流、电平混接）；I2C 地址冲突尚未实现，不要声称已覆盖。"
 category: "Work and knowledge"
 include_in_prompt: true

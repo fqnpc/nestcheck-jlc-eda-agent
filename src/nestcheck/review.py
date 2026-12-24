@@ -1,12 +1,12 @@
 """Deterministic design-review rules for NestCheck.
 
-This is the first slice of the review engine: rules that can be decided
-from component attributes alone (designator / value / manufacturer part /
-supplier part), so they work on the offline `.esch2` parse today and on
-CLI-extracted data later without change. Pin / net level rules
-(unconnected pins, I2C address conflicts, level mixing) need pin and net
-data and land once channel A (official CLI) extraction is verified on a
-real machine; they are deliberately not guessed here.
+Attribute-level rules (NC001-NC006) are decided from component
+attributes alone (designator / value / manufacturer part / supplier
+part) and run on the offline `.esch2` parse. Network-level rules
+(NC007-NC011: floating nets, I2C pull-ups, decoupling, flyback diodes,
+level mixing) run when a CLI-extracted netlist is supplied via
+``--nets``; without one they are skipped and the report says so.
+I2C address conflicts are not implemented yet.
 
 Every finding carries a stable rule id, severity, the component it
 points at, and a concrete fix suggestion, so an LLM layer can explain
@@ -134,13 +134,54 @@ def review_components(components: list[dict]) -> list[Finding]:
     return findings
 
 
-def review_schematic_file(path: str | Path) -> dict:
+def load_nets_file(path: str | Path) -> dict[str, list[str]]:
+    """Load a netlist JSON file for the NC007-NC011 rules.
+
+    Accepts either the bare mapping ``{"3V3": ["U1-2", ...], ...}`` or
+    the extraction wrapper ``{"nets": {...}}`` produced by the CLI
+    extraction tools. Raises ValueError with a readable message on any
+    other shape, so a wrong file fails loudly instead of silently
+    skipping the network-level rules.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict) and isinstance(data.get("nets"), dict):
+        data = data["nets"]
+    if not isinstance(data, dict) or not data:
+        raise ValueError(
+            "网表文件格式不对：应为 {\"网络名\": [\"U1-2\", ...]} "
+            "或 {\"nets\": {...}} 的 JSON 对象"
+        )
+    nets: dict[str, list[str]] = {}
+    for net, pins in data.items():
+        if not isinstance(net, str) or not isinstance(pins, list) or not all(
+            isinstance(p, str) and "-" in p for p in pins
+        ):
+            raise ValueError(
+                f"网表文件格式不对：网络 {net!r} 应为引脚字符串列表，"
+                "如 [\"U1-2\", \"C1-1\"]"
+            )
+        nets[net] = pins
+    return nets
+
+
+def review_schematic_file(
+    path: str | Path, nets: dict[str, list[str]] | None = None
+) -> dict:
     parsed = parse_schematic_file(path)
     findings = review_components(parsed["components"])
+    rules_run = "NC001-NC006"
+    if nets is not None:
+        findings += review_nets(parsed["components"], nets)
+        findings.sort(
+            key=lambda f: (SEVERITY_ORDER[f.severity], f.rule, f.designator or "")
+        )
+        rules_run = "NC001-NC011"
     summary = Counter(f.severity for f in findings)
     return {
         "file": parsed["file"],
         "componentCount": len(parsed["components"]),
+        "netCount": len(nets) if nets is not None else None,
+        "rulesRun": rules_run,
         "summary": {sev: summary.get(sev, 0) for sev in SEVERITY_ORDER},
         "findings": [asdict(f) for f in findings],
     }
@@ -152,6 +193,12 @@ def render_markdown(report: dict) -> str:
         "",
         f"- 文件：`{report['file']}`",
         f"- 器件数：{report['componentCount']}",
+        f"- 审查规则：{report.get('rulesRun', 'NC001-NC006')}"
+        + (
+            f"（含网络级，网表 {report['netCount']} 个网络）"
+            if report.get("netCount") is not None
+            else "（未提供网表，网络级 NC007-NC011 未运行）"
+        ),
         "- 问题统计："
         + "，".join(
             f"{sev} {report['summary'][sev]}" for sev in SEVERITY_ORDER
@@ -271,6 +318,12 @@ def main(argv: list[str] | None = None) -> int:
         description="对 .esch2 原理图文件运行 NestCheck 确定性审查规则（只读）。",
     )
     parser.add_argument("file", help=".esch2 原理图文件路径")
+    parser.add_argument(
+        "--nets",
+        metavar="NETS_JSON",
+        help="CLI 抽取的网表 JSON（{\"网络名\": [\"U1-2\", ...]} 或 "
+        "{\"nets\": {...}}）；提供后同时运行网络级规则 NC007-NC011",
+    )
     parser.add_argument("--format", choices=("md", "json"), default="md")
     parser.add_argument(
         "--fail-on",
@@ -280,7 +333,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    report = review_schematic_file(args.file)
+    nets = None
+    if args.nets:
+        try:
+            nets = load_nets_file(args.nets)
+        except (OSError, ValueError) as exc:
+            parser.error(f"--nets 读取失败：{exc}")
+    report = review_schematic_file(args.file, nets=nets)
     if args.format == "json":
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:

@@ -23,6 +23,10 @@ PYTHONPATH=src python3 -m nestcheck.review <文件.esch2>
 # JSON 报告（需要结构化处理时）
 PYTHONPATH=src python3 -m nestcheck.review <文件.esch2> --format json
 
+# 带 CLI 抽取的网表时，加 --nets 同时跑网络级 NC007-NC011
+# 网表 JSON 形如 {"网络名": ["U1-2", ...]} 或 {"nets": {...}}
+PYTHONPATH=src python3 -m nestcheck.review <文件.esch2> --nets <网表.json>
+
 # CI 判定：默认存在 error 级问题时退出码为 1；
 # --fail-on warning 把 warning 也算失败，--fail-on never 永远返回 0
 PYTHONPATH=src python3 -m nestcheck.review <文件.esch2> --fail-on warning
@@ -32,19 +36,19 @@ PYTHONPATH=src python3 -m nestcheck.review <文件.esch2> --fail-on warning
 
 ## 规则范围（以代码为准，不要扩大宣传）
 
-命令行入口当前只跑属性级规则 NC001–NC006：
+命令行入口默认跑属性级规则 NC001–NC006；加 `--nets <网表.json>` 后同时跑网络级 NC007–NC011，报告头会写明本次实际运行的规则范围：
 
 - NC001 位号缺失、NC002 位号占位（如 `R?`）、NC006 位号重复
 - NC003 缺厂家型号（Manufacturer Part）、NC004 缺立创编号（Supplier Part）
 - NC005 无源器件（R/C/L）缺标称值
 
-网络级规则 NC007–NC011（单点/浮空网络、I2C 缺上拉、电源缺去耦、感性负载缺续流、5V 直连 3.3V 器件）已实现为库函数 `nestcheck.review.review_nets`，需要 CLI 抽取的网络表输入，尚未接入命令行入口；I2C 地址冲突尚未实现。报告里必须写明这一边界，不能把 NC007–NC011 说成已随命令行跑过。
+网络级规则 NC007–NC011（单点/浮空网络、I2C 缺上拉、电源缺去耦、感性负载缺续流、5V 直连 3.3V 器件）需要 CLI 抽取的网表经 `--nets` 传入；没给网表时不运行，报告头会注明未运行，不能把 NC007–NC011 说成已跑过。I2C 地址冲突尚未实现。
 
 ## 报告怎么写
 
 - 先给结论：器件数、error/warning/info 各几条。
 - 每条问题保留规则编号、级别、位号、问题和修复建议，逐条对应引擎输出，不合并、不改写成没有编号的泛泛建议。
-- 引擎没报的问题不要补写成“已检查无问题”；未覆盖项（网络级、I2C 地址冲突）单独列为“本次未覆盖”。
+- 引擎没报的问题不要补写成“已检查无问题”；未覆盖项（未给网表时的网络级、I2C 地址冲突）单独列为“本次未覆盖”。
 - 修复建议只给方向（如补厂家型号、回填立创编号、DNP 器件明确标注），不替用户改工程文件。
 
 ## 验收证据（仓库内）
